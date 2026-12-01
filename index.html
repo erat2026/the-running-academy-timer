@@ -197,8 +197,15 @@
                     </div>
 
                     <div id="startlist-runners-container" class="space-y-1.5"></div>
-
-                    <div class="pt-2 border-t border-slate-200 text-center">
+                        <div class="pt-2 border-t border-slate-200 space-y-2">
+                            <h3 class="font-black text-xs tracking-wider text-amber-700">📏 ラップ距離の追加</h3>
+                            <div class="flex gap-2">
+                                <input id="custom-dist-input" type="number" inputmode="numeric" min="1" max="99999" placeholder="例: 750（m）" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:border-blue-500">
+                                <button id="btn-add-custom-dist" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-3 py-2 rounded-xl shadow whitespace-nowrap">+ 追加</button>
+                            </div>
+                            <div id="custom-dist-list" class="flex flex-wrap gap-1.5"></div>
+                        </div>
+                        <div class="pt-2 border-t border-slate-200 text-center">
                         <button id="btn-reset-startlist-all" class="w-full bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 font-black py-2.5 rounded-xl text-xs transition shadow-sm">
                             ⚠️ 登録選手をすべて削除
                         </button>
@@ -210,7 +217,7 @@
             <div id="tab-timer" class="space-y-2">
                 <div class="space-y-2 bg-white/95 border border-slate-300 rounded-2xl p-2.5 shadow-lg">
                     <div class="flex gap-2 items-center">
-                        <button id="btn-all-toggle" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl shadow transition text-xs tracking-widest uppercase whitespace-nowrap">ALL START</button>
+                        <button id="btn-all-toggle" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-4 rounded-xl shadow transition text-base tracking-widest uppercase whitespace-nowrap">ALL START</button>
                         
                         <div class="flex flex-col gap-0.5">
                             <label class="text-[9px] font-black text-slate-700 tracking-wider whitespace-nowrap">LAP DISTANCE</label>
@@ -220,9 +227,11 @@
                                 <option value="200">200m</option>
                                 <option value="300">300m</option>
                                 <option value="400">400m</option>
+                            <option value="500">500m</option>
                                 <option value="600">600m</option>
                                 <option value="800">800m</option>
                                 <option value="1000">1000m</option>
+                            <option value="1250">1250m</option>
                                 <option value="1500">1500m</option>
                                 <option value="3000">3000m</option>
                             </select>
@@ -230,12 +239,12 @@
                     </div>
 
                     <div id="pool-section" class="border-2 border-dashed border-amber-500 rounded-xl p-2 space-y-1.5 bg-amber-50/50">
-                        <div class="flex justify-between items-center">
-                            <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-3">
+                            <button id="btn-pool-lap" class="bg-amber-600 text-white font-black px-6 py-3.5 rounded-xl text-base tracking-widest opacity-30 cursor-not-allowed whitespace-nowrap shrink-0" disabled>POOL</button>
+                            <div class="flex flex-col gap-0.5 min-w-0">
                                 <h3 class="font-black text-amber-700 text-[11px] tracking-wider whitespace-nowrap">📥 POOL</h3>
                                 <span id="pool-note" class="text-[9px] text-slate-600 font-bold italic whitespace-nowrap">※ALL START時有効</span>
                             </div>
-                            <button id="btn-pool-lap" class="bg-amber-600 text-white font-black px-4 py-3 rounded-lg text-[11px] tracking-wider opacity-30 cursor-not-allowed whitespace-nowrap" disabled>POOL</button>
                         </div>
                         <div id="pool-laps-list" class="flex flex-wrap gap-1"></div>
                     </div>
@@ -297,6 +306,7 @@
         let currentRoom = "";
         let presenceUsers = [];
         let syncStarted = false;
+        let prevAllStatus = null, stateSnapshotSeen = false, localAllStartAt = 0;
         function roomPath(sub) { return "rooms/" + currentRoom + "/" + sub; }
 
         signInAnonymously(auth).catch((error) => {
@@ -369,10 +379,24 @@
             } catch (e) {}
         }
 
-        function triggerVibration() {
+        const VIB_SHORT = 40, VIB_LONG = 300;
+        function triggerVibration(pattern) {
             if ('vibrate' in navigator) {
-                try { navigator.vibrate(40); } catch (e) {}
+                try { navigator.vibrate(pattern || VIB_SHORT); } catch (e) {}
             }
+        }
+
+        // ===== ラップ距離（標準＋追加分＋記録済みの値をまとめて、小さい順に） =====
+        const BASE_DISTANCES = [100, 200, 300, 400, 500, 600, 800, 1000, 1250, 1500, 3000];
+        function allDistances(extra) {
+            const set = new Set(BASE_DISTANCES);
+            (appState.customDistances || []).forEach(d => set.add(d));
+            (extra || []).forEach(d => { if (Number.isFinite(d) && d > 0) set.add(d); });
+            return Array.from(set).sort((a, b) => a - b);
+        }
+        function distOptionsHtml(cur) {
+            return '<option value="0"' + (cur === 0 ? ' selected' : '') + '>0m</option>' +
+                allDistances([cur]).map(d => '<option value="' + d + '"' + (d === cur ? ' selected' : '') + '>' + d + 'm</option>').join('');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -500,7 +524,7 @@
                 const latestMsg = chatMessages[chatMessages.length - 1];
                 const latestKey = latestMsg ? (latestMsg.id || ('c' + chatMessages.length)) : null;
                 if (!firstSnapshot && latestKey && latestKey !== lastMsgKey && latestMsg.sender !== currentUser) {
-                    playNotificationSound();
+                    triggerVibration(VIB_SHORT);
                     document.getElementById("chat-badge").classList.remove("hidden");
                     showToast((latestMsg.sender || '匿名') + ': ' + latestMsg.text, { onClick: openIntercom, ms: 6000 });
                 }
@@ -514,6 +538,10 @@
                 const data = snapshot.val();
                 if (data) {
                     appState = data;
+                    if (stateSnapshotSeen && prevAllStatus !== "running" && data.status === "running" && Date.now() - localAllStartAt > 3000) triggerVibration(VIB_LONG);
+                    prevAllStatus = data.status;
+                    stateSnapshotSeen = true;
+                    if (!Array.isArray(appState.customDistances)) appState.customDistances = appState.customDistances ? Object.values(appState.customDistances) : [];
                     if (!appState.poolLaps) appState.poolLaps = [];
                     if (!appState.activeUsers) appState.activeUsers = [];
                     if (appState.lapDistance === undefined) appState.lapDistance = 0;
@@ -785,6 +813,7 @@
         function initEventListeners() {
             document.getElementById("btn-all-toggle").addEventListener("click", async () => {
                 if (appState.status === "running") {
+                    triggerVibration(VIB_SHORT);
                     const stopMs = Date.now();
                     appState.elapsedBeforePause = Math.min(stopMs - appState.serverStartTime + (appState.elapsedBeforePause || 0), MAX_AUTO_STOP_MS);
                     appState.status = "paused";
@@ -801,8 +830,10 @@
                         showToast("個別計測の選手がいるため、一斉スタートは使えません。その選手をリセットするか、全体をリセットしてください。", { kind: "warn", ms: 5000 });
                         return;
                     }
-                    appState.status = "running";
-                    const nowMs = Date.now();
+                    localAllStartAt = Date.now();
+                triggerVibration(VIB_LONG);
+                appState.status = "running";
+                const nowMs = Date.now();
                     appState.serverStartTime = nowMs;
                     if (appState.runners) {
                         appState.runners.forEach(r => {
@@ -824,7 +855,32 @@
                 saveParts({ status: appState.status, serverStartTime: appState.serverStartTime || 0, elapsedBeforePause: appState.elapsedBeforePause || 0, runners: appState.runners || [] });
             });
 
-            document.getElementById("lap-distance-select").addEventListener("change", async (e) => {
+            document.getElementById("btn-add-custom-dist").addEventListener("click", () => {
+                const inp = document.getElementById("custom-dist-input");
+                const v = parseInt(inp.value, 10);
+                const cur = appState.customDistances || [];
+                if (!Number.isInteger(v) || v < 1 || v > 99999) { showToast("1〜99999 の整数（m）で入力してください。", { kind: "warn" }); return; }
+                if (BASE_DISTANCES.includes(v) || cur.includes(v)) { showToast(v + "m はすでにあります。", { kind: "warn" }); return; }
+                if (cur.length >= 10) { showToast("追加できる距離は、最大10件です。", { kind: "warn" }); return; }
+                appState.customDistances = cur.concat(v).sort((a, b) => a - b);
+                inp.value = "";
+                render(true);
+                saveParts({ customDistances: appState.customDistances });
+            });
+            document.getElementById("custom-dist-input").addEventListener("keydown", (e) => {
+                if (e.key === "Enter") document.getElementById("btn-add-custom-dist").click();
+            });
+            document.getElementById("custom-dist-list").addEventListener("click", async (e) => {
+                const b = e.target.closest("[data-del-dist]");
+                if (!b) return;
+                const d = parseInt(b.getAttribute("data-del-dist"), 10);
+                if (!(await askConfirm(d + "m を、距離の一覧から削除しますか？（記録済みのラップは、そのまま残ります）"))) return;
+                appState.customDistances = (appState.customDistances || []).filter(x => x !== d);
+                render(true);
+                saveParts({ customDistances: appState.customDistances });
+            });
+
+        document.getElementById("lap-distance-select").addEventListener("change", async (e) => {
                 appState.lapDistance = parseInt(e.target.value);
                 saveParts({ lapDistance: appState.lapDistance });
             });
@@ -854,7 +910,13 @@
 
             document.getElementById("btn-reset-timers").addEventListener("click", async () => {
                 if (await askConfirm("タイマーおよび全ラップ記録をリセットしますか？")) {
+                    const cds = appState.customDistances || [];
+                    let clearCustom = false;
+                    if (cds.length > 0) {
+                        clearCustom = await askConfirm("追加したラップ距離（" + cds.map(d => d + "m").join("、") + "）も、あわせて消しますか？\n［OK］消す　［キャンセル］残す");
+                    }
                     resetTimersOnly();
+                    if (clearCustom) { appState.customDistances = []; appState.lapDistance = 0; }
                     document.getElementById("reset-modal").classList.add("hidden");
                     await saveStateRTDB();
                 }
@@ -939,6 +1001,7 @@
 
             document.getElementById("btn-pool-lap").addEventListener("click", async () => {
                 if (appState.status === "running") {
+                triggerVibration(VIB_SHORT);
                     if (!appState.poolLaps) appState.poolLaps = [];
                     const poolT = getGlobalElapsed();
                     appState.poolLaps.push(poolT);
@@ -1035,14 +1098,27 @@
         }
 
         function render(force) {
-            const sig = JSON.stringify([appState.status, appState.serverStartTime, appState.elapsedBeforePause, appState.lapDistance, appState.poolLaps, appState.runners, presenceUsers, currentUser, document.getElementById("intercom-modal").classList.contains("hidden") ? 0 : chatMessages]);
+            const sig = JSON.stringify([appState.status, appState.serverStartTime, appState.elapsedBeforePause, appState.lapDistance, appState.customDistances, appState.poolLaps, appState.runners, presenceUsers, currentUser, document.getElementById("intercom-modal").classList.contains("hidden") ? 0 : chatMessages]);
             if (!force && sig === lastRenderSig && currentTab === lastRenderTab) return;
             lastRenderSig = sig;
             lastRenderTab = currentTab;
             updateWakeLock();
             const distSelect = document.getElementById("lap-distance-select");
-            if (distSelect && appState.lapDistance !== undefined) {
-                distSelect.value = appState.lapDistance;
+            if (distSelect) {
+                const dOpts = allDistances([appState.lapDistance]);
+                const dKey = dOpts.join(",");
+                if (distSelect.dataset.opts !== dKey) {
+                    distSelect.innerHTML = '<option value="0">-</option>' + dOpts.map(d => '<option value="' + d + '">' + d + 'm</option>').join("");
+                    distSelect.dataset.opts = dKey;
+                }
+                if (appState.lapDistance !== undefined) distSelect.value = appState.lapDistance;
+            }
+            const cdl = document.getElementById("custom-dist-list");
+            if (cdl) {
+                const cds = appState.customDistances || [];
+                cdl.innerHTML = cds.length
+                    ? cds.map(d => '<span class="inline-flex items-center gap-1 bg-amber-50 border border-amber-300 text-amber-800 font-black text-xs px-2 py-1 rounded-lg">' + d + 'm<button data-del-dist="' + d + '" class="text-rose-600 font-black px-1">×</button></span>').join("")
+                    : '<span class="text-[11px] text-slate-500 font-bold italic">追加した距離はありません</span>';
             }
 
             const activeUsersContainer = document.getElementById("active-users-list");
@@ -1099,10 +1175,10 @@
             const isAllRunning = appState.status === "running";
             if (isAllRunning) {
                 allBtn.innerText = "ALL STOP";
-                allBtn.className = "flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-2.5 rounded-xl shadow transition text-xs tracking-widest uppercase whitespace-nowrap";
+                allBtn.className = "flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-4 rounded-xl shadow transition text-base tracking-widest uppercase whitespace-nowrap";
             } else {
                 allBtn.innerText = "ALL START";
-                allBtn.className = "flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl shadow transition text-xs tracking-widest uppercase whitespace-nowrap" + (hasSoloRunners() ? " opacity-40" : "");
+                allBtn.className = "flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-4 rounded-xl shadow transition text-base tracking-widest uppercase whitespace-nowrap" + (hasSoloRunners() ? " opacity-40" : "");
             }
 
             const poolSection = document.getElementById("pool-section");
@@ -1115,11 +1191,11 @@
                 const poolNote = document.getElementById("pool-note");
                 if (isAllRunning) {
                     poolBtn.removeAttribute("disabled");
-                    poolBtn.className = "bg-amber-600 hover:bg-amber-500 text-white font-black px-4 py-3 rounded-lg shadow active:scale-95 transition text-[11px] tracking-wider whitespace-nowrap";
+                    poolBtn.className = "bg-amber-600 hover:bg-amber-500 text-white font-black px-6 py-3.5 rounded-xl shadow-md active:scale-95 transition text-base tracking-widest whitespace-nowrap shrink-0";
                     poolNote.classList.add("hidden");
                 } else {
                     poolBtn.setAttribute("disabled", "true");
-                    poolBtn.className = "bg-amber-600 text-white font-black px-4 py-3 rounded-lg text-[11px] tracking-wider opacity-30 cursor-not-allowed whitespace-nowrap";
+                    poolBtn.className = "bg-amber-600 text-white font-black px-6 py-3.5 rounded-xl text-base tracking-widest opacity-30 cursor-not-allowed whitespace-nowrap shrink-0";
                     poolNote.classList.remove("hidden");
                 }
 
@@ -1154,10 +1230,7 @@
                 const previewLapsHtml = laps.map((lapT, idx) => {
                     accum += lapT;
                     const d = runnerDistances[idx] !== undefined ? runnerDistances[idx] : (appState.lapDistance || 0);
-                    return `<div class="flex justify-between text-[11px] font-mono border-b border-slate-800/60 py-1 whitespace-nowrap gap-2">
-                        <span class="text-blue-400 font-bold">#${idx+1} lap:${formatTime(lapT)} (${calculatePace(lapT, d)})</span>
-                        <span class="text-slate-300 font-bold">split:${formatTime(accum)}</span>
-                    </div>`;
+                    return `<div class="flex justify-between items-baseline font-mono font-black border-b border-slate-700 py-1.5 whitespace-nowrap gap-1.5"><span><span class="text-slate-300" style="font-size:9px">#${idx+1}</span> <span class="text-yellow-300" style="font-size:14px">${formatTime(lapT)}</span> <span class="text-slate-200" style="font-size:10px">(${calculatePace(lapT, d)})</span></span><span><span class="text-slate-300" style="font-size:9px">split </span><span class="text-white" style="font-size:14px">${formatTime(accum)}</span></span></div>`;
                 }).join('') || '<p class="text-[11px] text-slate-400 font-bold italic">Lap記録なし</p>';
 
                 lapHtmlCache[runner.id] = previewLapsHtml;
@@ -1233,16 +1306,7 @@
                                     </div>
 
                                     <select data-edit-dist="${runner.id},${lIdx}" class="bg-white border border-slate-300 text-amber-700 font-black text-[11px] px-1.5 py-1 rounded-lg focus:outline-none whitespace-nowrap shadow-sm">
-                                        <option value="0" ${curDist === 0 ? 'selected' : ''}>0m</option>
-                                        <option value="100" ${curDist === 100 ? 'selected' : ''}>100m</option>
-                                        <option value="200" ${curDist === 200 ? 'selected' : ''}>200m</option>
-                                        <option value="300" ${curDist === 300 ? 'selected' : ''}>300m</option>
-                                        <option value="400" ${curDist === 400 ? 'selected' : ''}>400m</option>
-                                        <option value="600" ${curDist === 600 ? 'selected' : ''}>600m</option>
-                                        <option value="800" ${curDist === 800 ? 'selected' : ''}>800m</option>
-                                        <option value="1000" ${curDist === 1000 ? 'selected' : ''}>1000m</option>
-                                        <option value="1500" ${curDist === 1500 ? 'selected' : ''}>1500m</option>
-                                        <option value="3000" ${curDist === 3000 ? 'selected' : ''}>3000m</option>
+                                        ${distOptionsHtml(curDist)}
                                     </select>
                                 </div>
 
@@ -1518,7 +1582,8 @@
                     const rId = e.target.closest("[data-action='start-single']").getAttribute("data-id");
                     const runner = appState.runners.find(r => r.id === rId);
                     if (runner) {
-                        runner.status = "running";
+                        triggerVibration(VIB_SHORT);
+                    runner.status = "running";
                         runner.serverStartTime = Date.now();
                         if (appState.status !== "running") runner.soloStart = true;
                         render();
@@ -1532,7 +1597,8 @@
                     const rId = e.target.closest("[data-action='stop-single']").getAttribute("data-id");
                     const runner = appState.runners.find(r => r.id === rId);
                     if (runner) {
-                        runner.elapsedBeforePause = getRunnerElapsed(runner);
+                        triggerVibration(VIB_SHORT);
+                    runner.elapsedBeforePause = getRunnerElapsed(runner);
                         runner.status = "stopped";
                         render();
                         saveRunnerAt(runner);
