@@ -22,6 +22,11 @@
                 transparent 70px
             );
         }
+        @media (max-width: 400px) {
+            #status-text { display: none; }
+            #btn-open-reset span:nth-child(2) { display: none; }
+            #global-timer { letter-spacing: 0 !important; padding-left: .5rem; padding-right: .5rem; }
+        }
     </style>
 </head>
 <body class="sporty-bg text-slate-900 font-sans min-h-screen pb-20 select-none">
@@ -66,7 +71,8 @@
             <h3 class="text-sm font-bold text-amber-400 tracking-wider">タイムをどの選手に割り当てますか？</h3>
             <p id="assign-target-time" class="text-xl font-mono font-bold text-emerald-400 bg-slate-950 py-2 rounded-lg border border-slate-800 whitespace-nowrap">00:00.00</p>
             <div id="assign-runner-buttons" class="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pt-2"></div>
-            <button id="btn-close-modal" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold py-2.5 rounded-xl text-xs">キャンセル</button>
+            <button id="btn-assign-delete" class="w-full bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800 text-rose-300 font-bold py-2 rounded-xl text-[11px]">このタイムを削除</button>
+                    <button id="btn-close-modal" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold py-2.5 rounded-xl text-xs">キャンセル</button>
         </div>
     </div>
 
@@ -89,6 +95,12 @@
             <div class="space-y-2 pt-2">
                 <button id="btn-reset-timers" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold py-3 rounded-xl text-xs transition">⏱ すべてのタイマー・ラップをリセット</button>
                 <button id="btn-reset-chat" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold py-3 rounded-xl text-xs transition">💬 インカム掲示板をクリア</button>
+                <button id="btn-delete-all-runners" class="w-full bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800 text-rose-300 font-bold py-3 rounded-xl text-xs transition">⚠️ 登録選手をすべて削除</button>
+                <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2">
+                    <div class="text-xs font-black text-slate-200">⏱ 時刻の同期</div>
+                    <div id="sync-info" class="text-[11px] text-slate-300 leading-relaxed"></div>
+                    <button id="btn-resync" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold py-2.5 rounded-lg text-xs transition">再SET（サーバー時刻に合わせる）</button>
+                </div>
                 <button id="btn-change-room" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold py-3 rounded-xl text-xs transition">🏠 部屋を変更</button>
                 <button id="btn-logout" class="w-full bg-rose-950/60 hover:bg-rose-900 border border-rose-800 text-rose-300 font-bold py-3 rounded-xl text-xs transition">🚪 ログアウト (ログイン画面へ)</button>
             </div>
@@ -205,11 +217,6 @@
                             </div>
                             <div id="custom-dist-list" class="flex flex-wrap gap-1.5"></div>
                         </div>
-                        <div class="pt-2 border-t border-slate-200 text-center">
-                        <button id="btn-reset-startlist-all" class="w-full bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 font-black py-2.5 rounded-xl text-xs transition shadow-sm">
-                            ⚠️ 登録選手をすべて削除
-                        </button>
-                    </div>
                 </div>
             </div>
 
@@ -217,7 +224,8 @@
             <div id="tab-timer" class="space-y-2">
                 <div class="space-y-2 bg-white/95 border border-slate-300 rounded-2xl p-2.5 shadow-lg">
                     <div class="flex gap-2 items-center">
-                        <button id="btn-all-toggle" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-4 rounded-xl shadow transition text-base tracking-widest uppercase whitespace-nowrap">ALL START</button>
+                        <button id="btn-set-sync" class="shrink-0 bg-amber-500 text-white font-black py-4 px-3 rounded-xl shadow transition text-sm tracking-wider whitespace-nowrap">SET</button>
+                    <button id="btn-all-toggle" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-4 rounded-xl shadow transition text-base tracking-widest uppercase whitespace-nowrap">ALL START</button>
                         
                         <div class="flex flex-col gap-0.5">
                             <label class="text-[9px] font-black text-slate-700 tracking-wider whitespace-nowrap">LAP DISTANCE</label>
@@ -238,15 +246,18 @@
                         </div>
                     </div>
 
-                    <div id="pool-section" class="border-2 border-dashed border-amber-500 rounded-xl p-2 space-y-1.5 bg-amber-50/50">
-                        <div class="flex items-center gap-3">
-                            <button id="btn-pool-lap" class="bg-amber-600 text-white font-black px-6 py-3.5 rounded-xl text-base tracking-widest opacity-30 cursor-not-allowed whitespace-nowrap shrink-0" disabled>POOL</button>
-                            <div class="flex flex-col gap-0.5 min-w-0">
-                                <h3 class="font-black text-amber-700 text-[11px] tracking-wider whitespace-nowrap">📥 POOL</h3>
-                                <span id="pool-note" class="text-[9px] text-slate-600 font-bold italic whitespace-nowrap">※ALL START時有効</span>
+                    <div id="pool-section" class="border-2 border-dashed border-amber-500 rounded-xl p-2 bg-amber-50/50">
+                        <div class="flex gap-2 items-start">
+                            <div class="flex flex-col gap-1.5 shrink-0" style="width:9.5rem">
+                                <button id="btn-pool-lap" class="bg-amber-600 text-white font-black w-full px-2 py-3.5 rounded-xl text-base tracking-widest opacity-30 cursor-not-allowed whitespace-nowrap" disabled>POOL</button>
+                                <div id="pool-oldest" style="min-height:5.75rem"></div>
+                            </div>
+                            <div class="flex-1 min-w-0 space-y-1">
+                                <span id="pool-note" class="block text-[11px] text-slate-600 font-bold italic">※ALL START後に使えます</span>
+                                <div id="pool-laps-list" class="flex flex-col gap-1"></div>
+                                <div id="pool-more" class="text-[11px] text-slate-500 font-bold"></div>
                             </div>
                         </div>
-                        <div id="pool-laps-list" class="flex flex-wrap gap-1"></div>
                     </div>
                 </div>
 
@@ -281,7 +292,7 @@
     <!-- Firebase SDK -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, set, update, runTransaction, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getDatabase, ref, set, update, runTransaction, onValue, onDisconnect, remove, get, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -306,6 +317,9 @@
         let currentRoom = "";
         let presenceUsers = [];
         let syncStarted = false;
+        let syncOffset = 0, autoOffset = 0, refinedOffset = null, syncReady = false, syncMode = "none", lastSetAt = 0, lastRtt = 0;
+        function sNow() { return Date.now() + syncOffset; }
+        let assignTargetTime = null;
         let prevAllStatus = null, stateSnapshotSeen = false, localAllStartAt = 0;
         function roomPath(sub) { return "rooms/" + currentRoom + "/" + sub; }
 
@@ -485,6 +499,72 @@
             } catch (e) { console.error(e); }
         }
 
+        function withTimeout(p, ms) {
+            return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+        }
+        async function measureServerOffset() {
+            const u = auth.currentUser;
+            if (!u || !currentRoom) throw new Error("no auth");
+            const myRef = ref(rtdb, roomPath("sync/" + u.uid));
+            const samples = [];
+            for (let i = 0; i < 5; i++) {
+                const t0 = Date.now();
+                await withTimeout(set(myRef, serverTimestamp()), 4000);
+                const t1 = Date.now();
+                const snap = await withTimeout(get(myRef), 4000);
+                const ts = snap.val();
+                if (typeof ts === "number") samples.push({ rtt: t1 - t0, off: ts - (t0 + t1) / 2 });
+            }
+            try { await remove(myRef); } catch (e) {}
+            if (samples.length < 3) throw new Error("few samples");
+            samples.sort((a, b) => a.rtt - b.rtt);
+            const best = samples.slice(0, 3).map(x => x.off).sort((a, b) => a - b);
+            return { offset: best[1], rtt: samples[0].rtt };
+        }
+        const SYNC_BTN = "shrink-0 text-white font-black py-4 px-3 rounded-xl shadow transition text-sm tracking-wider whitespace-nowrap";
+        function updateSyncUI() {
+            const b = document.getElementById("btn-set-sync");
+            if (b) {
+                b.textContent = !syncReady ? "SET" : (syncMode === "server" ? "SET ✓" : "SET △");
+                b.className = SYNC_BTN + (!syncReady ? " bg-amber-500 hover:bg-amber-400 animate-pulse" : (syncMode === "server" ? " bg-emerald-600 hover:bg-emerald-500" : " bg-slate-500 hover:bg-slate-400"));
+            }
+            const info = document.getElementById("sync-info");
+            if (info) {
+                const off = refinedOffset !== null ? refinedOffset : autoOffset;
+                const sec = Math.abs(off / 1000).toFixed(2);
+                const diff = Math.abs(off) < 50 ? "端末の時計は、サーバーとほぼ一致しています。" : "端末の時計は、サーバーより " + sec + " 秒 " + (off < 0 ? "進んでいます。" : "遅れています。");
+                const st = !syncReady ? "状態: 未SET（SETを押すまで、STARTは押せません）"
+                    : (syncMode === "server" ? "状態: サーバー時刻で計測中（最終SET " + new Date(lastSetAt).toLocaleTimeString() + "、通信の往復 " + lastRtt + "ミリ秒）"
+                    : "状態: 端末の時計で計測中（サーバーと同期していません）");
+                info.textContent = diff + "\n" + st;
+                info.style.whiteSpace = "pre-line";
+            }
+        }
+        let syncBusy = false;
+        async function doSet() {
+            if (syncBusy) return;
+            if (appState.status === "running" || isAnyRunning()) {
+                if (!(await askConfirm("計測中にSETすると、表示が少し飛ぶことがあります。続けますか？"))) return;
+            }
+            syncBusy = true;
+            const b = document.getElementById("btn-set-sync");
+            if (b) b.textContent = "…";
+            try {
+                const r = await measureServerOffset();
+                refinedOffset = r.offset; syncOffset = r.offset; lastRtt = r.rtt;
+                syncReady = true; syncMode = "server"; lastSetAt = Date.now();
+                triggerVibration(VIB_SHORT);
+                showToast("サーバー時刻に合わせました。");
+            } catch (e) {
+                if (await askConfirm("サーバーと同期できませんでした。\n端末の時計で計測しますか？\n［OK］端末の時計で計測　［キャンセル］あとで再試行")) {
+                    refinedOffset = null; syncOffset = 0; syncReady = true; syncMode = "local"; lastSetAt = Date.now();
+                }
+            } finally {
+                syncBusy = false;
+                updateSyncUI();
+            }
+        }
+
         function initSyncRTDB() {
             if (syncStarted) return;
             syncStarted = true;
@@ -505,6 +585,13 @@
                     text.innerText = "OFFLINE";
                     text.className = "text-rose-700";
                 }
+            });
+
+            onValue(ref(rtdb, ".info/serverTimeOffset"), (snap) => {
+                autoOffset = Number(snap.val()) || 0;
+                if (refinedOffset === null) syncOffset = autoOffset;
+                else if (Math.abs(autoOffset - refinedOffset) > 1000) syncReady = false;
+                updateSyncUI();
             });
 
             onValue(ref(rtdb, roomPath('presence')), (snap) => {
@@ -722,7 +809,7 @@
 
         function getGlobalElapsed() {
             if (appState.status === "running") {
-                const elapsed = Date.now() - appState.serverStartTime + (appState.elapsedBeforePause || 0);
+                const elapsed = sNow() - appState.serverStartTime + (appState.elapsedBeforePause || 0);
                 if (elapsed >= MAX_AUTO_STOP_MS) {
                     appState.elapsedBeforePause = MAX_AUTO_STOP_MS;
                     appState.status = "paused";
@@ -741,7 +828,7 @@
                 return runner.elapsedBeforePause || 0;
             }
             if (runner.status === "running") {
-                const elapsed = Date.now() - runner.serverStartTime + (runner.elapsedBeforePause || 0);
+                const elapsed = sNow() - runner.serverStartTime + (runner.elapsedBeforePause || 0);
                 if (elapsed >= MAX_AUTO_STOP_MS) {
                     runner.elapsedBeforePause = MAX_AUTO_STOP_MS;
                     runner.status = "stopped";
@@ -814,7 +901,7 @@
             document.getElementById("btn-all-toggle").addEventListener("click", async () => {
                 if (appState.status === "running") {
                     triggerVibration(VIB_SHORT);
-                    const stopMs = Date.now();
+                    const stopMs = sNow();
                     appState.elapsedBeforePause = Math.min(stopMs - appState.serverStartTime + (appState.elapsedBeforePause || 0), MAX_AUTO_STOP_MS);
                     appState.status = "paused";
                     if (appState.runners) {
@@ -830,10 +917,11 @@
                         showToast("個別計測の選手がいるため、一斉スタートは使えません。その選手をリセットするか、全体をリセットしてください。", { kind: "warn", ms: 5000 });
                         return;
                     }
-                    localAllStartAt = Date.now();
+                    if (!syncReady) { showToast("先に「SET」を押して、サーバー時刻に合わせてください。", { kind: "warn" }); triggerVibration(VIB_SHORT); return; }
+                localAllStartAt = Date.now();
                 triggerVibration(VIB_LONG);
                 appState.status = "running";
-                const nowMs = Date.now();
+                const nowMs = sNow();
                     appState.serverStartTime = nowMs;
                     if (appState.runners) {
                         appState.runners.forEach(r => {
@@ -855,6 +943,20 @@
                 saveParts({ status: appState.status, serverStartTime: appState.serverStartTime || 0, elapsedBeforePause: appState.elapsedBeforePause || 0, runners: appState.runners || [] });
             });
 
+            document.getElementById("btn-assign-delete").addEventListener("click", async () => {
+                const t = assignTargetTime;
+                if (t === null) return;
+                if (!(await askConfirm(formatTime(t) + " のタイムを削除しますか？"))) return;
+                const idx = (appState.poolLaps || []).indexOf(t);
+                document.getElementById("assign-modal").classList.add("hidden");
+                selectedPoolIndex = null; assignTargetTime = null;
+                if (idx < 0) { render(true); return; }
+                appState.poolLaps.splice(idx, 1);
+                render(true);
+                saveParts({ poolLaps: appState.poolLaps });
+            });
+            document.getElementById("btn-set-sync").addEventListener("click", doSet);
+            document.getElementById("btn-resync").addEventListener("click", doSet);
             document.getElementById("btn-add-custom-dist").addEventListener("click", () => {
                 const inp = document.getElementById("custom-dist-input");
                 const v = parseInt(inp.value, 10);
@@ -965,8 +1067,10 @@
                 }
             });
 
-            document.getElementById("btn-reset-startlist-all").addEventListener("click", async () => {
-                if (await askConfirm("⚠️ 出走登録者だけでなく、リストに登録した選手全員が削除されます。") && await askConfirm("⚠️ 削除したデータは元に戻せません。本当に全員を削除しますか？")) {
+            document.getElementById("btn-delete-all-runners").addEventListener("click", async () => {
+                const warn = isAnyRunning() ? "🚨 計測中の選手がいます。計測中のデータも、すべて消えます。\n" : "";
+                if (await askConfirm(warn + "⚠️ 出走登録者だけでなく、リストに登録した選手全員が削除されます。") && await askConfirm("⚠️ 削除したデータは元に戻せません。本当に全員を削除しますか？")) {
+                    document.getElementById("reset-modal").classList.add("hidden");
                     appState.runners = [];
                     await saveStateRTDB();
                 }
@@ -1097,6 +1201,26 @@
             }
         }
 
+        function buildLapChart(laps, dists) {
+            const items = [];
+            laps.forEach((t, i) => {
+                const d = dists && dists[i] !== undefined ? dists[i] : (appState.lapDistance || 0);
+                if (t > 0 && d > 0) items.push({ n: i + 1, v: d / (t / 1000) * 3.6, spk: t / d });
+            });
+            if (items.length < 2) return (laps.length > 0 && items.length === 0) ? '<p class="text-[10px] text-slate-400 font-bold mb-2">距離を設定すると、ペースの棒グラフが表示されます。</p>' : '';
+            const view = items.slice(-20);
+            const vmax = Math.max(...view.map(x => x.v)), vmin = Math.min(...view.map(x => x.v));
+            const showNum = view.length <= 10;
+            const fmtPace = (spk) => { let m = Math.floor(spk / 60), sec = Math.round(spk - m * 60); if (sec === 60) { m += 1; sec = 0; } return m + ":" + String(sec).padStart(2, "0"); };
+            const bars = view.map(x => {
+                const h = vmax === vmin ? 100 : Math.round(30 + 70 * (x.v - vmin) / (vmax - vmin));
+                const col = vmax === vmin ? "#3b82f6" : (x.v === vmax ? "#22c55e" : (x.v === vmin ? "#ef4444" : "#3b82f6"));
+                return '<div class="flex-1 min-w-0 flex flex-col items-center justify-end h-full" style="padding-top:12px">' + (showNum ? '<span class="font-mono text-slate-200" style="font-size:9px">' + fmtPace(x.spk) + '</span>' : '') + '<div class="w-full rounded-t" style="height:' + h + '%;background:' + col + '"></div></div>';
+            }).join("");
+            const nums = view.map(x => '<span class="flex-1 min-w-0 text-center text-slate-400" style="font-size:9px">' + x.n + '</span>').join("");
+            return '<div class="bg-slate-900 border border-slate-700 rounded-lg p-2 mb-2"><div class="text-[10px] text-slate-300 font-bold mb-1">ペース（棒が高い＝速い／数字は1kmあたり）</div><div class="flex items-end gap-1" style="height:96px">' + bars + '</div><div class="flex gap-1 mt-0.5">' + nums + '</div></div>';
+        }
+
         function render(force) {
             const sig = JSON.stringify([appState.status, appState.serverStartTime, appState.elapsedBeforePause, appState.lapDistance, appState.customDistances, appState.poolLaps, appState.runners, presenceUsers, currentUser, document.getElementById("intercom-modal").classList.contains("hidden") ? 0 : chatMessages]);
             if (!force && sig === lastRenderSig && currentTab === lastRenderTab) return;
@@ -1191,21 +1315,22 @@
                 const poolNote = document.getElementById("pool-note");
                 if (isAllRunning) {
                     poolBtn.removeAttribute("disabled");
-                    poolBtn.className = "bg-amber-600 hover:bg-amber-500 text-white font-black px-6 py-3.5 rounded-xl shadow-md active:scale-95 transition text-base tracking-widest whitespace-nowrap shrink-0";
+                    poolBtn.className = "bg-amber-600 hover:bg-amber-500 text-white font-black w-full px-2 py-3.5 rounded-xl shadow-md active:scale-95 transition text-base tracking-widest whitespace-nowrap";
                     poolNote.classList.add("hidden");
                 } else {
                     poolBtn.setAttribute("disabled", "true");
-                    poolBtn.className = "bg-amber-600 text-white font-black px-6 py-3.5 rounded-xl text-base tracking-widest opacity-30 cursor-not-allowed whitespace-nowrap shrink-0";
+                    poolBtn.className = "bg-amber-600 text-white font-black w-full px-2 py-3.5 rounded-xl text-base tracking-widest opacity-30 cursor-not-allowed whitespace-nowrap";
                     poolNote.classList.remove("hidden");
                 }
 
-                poolList.innerHTML = (appState.poolLaps || []).map((lapTime, pIndex) => `
-                    <div class="bg-white border border-slate-300 px-2 py-1 rounded-lg flex items-center gap-2 text-xs font-mono shrink-0 whitespace-nowrap shadow-sm">
-                        <span class="text-amber-700 font-black text-xs">${formatTime(lapTime)}</span>
-                        <button data-pool-assign="${pIndex}" class="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black px-2 py-0.5 rounded transition whitespace-nowrap">割当</button>
-                        <button data-pool-del="${pIndex}" class="text-rose-600 font-black hover:text-rose-700 text-xs px-0.5">✕</button>
-                    </div>
-                `).join('') || '<span class="text-[11px] text-slate-500 font-bold italic">プールにタイムはありません</span>';
+                const poolArr = appState.poolLaps || [];
+            const oldestBox = document.getElementById("pool-oldest");
+            if (oldestBox) {
+                oldestBox.innerHTML = poolArr.length ? `<div class="bg-white border-2 border-amber-500 rounded-xl p-1.5 shadow-md text-center"><div class="text-[10px] text-slate-500 font-black leading-none">#1 いちばん古い</div><div class="font-mono font-black text-amber-700 text-xl leading-tight py-0.5">${formatTime(poolArr[0])}</div><button data-pool-assign="${poolArr[0]}" class="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-black text-base py-3 rounded-lg transition">割当</button></div>` : '<div class="text-[11px] text-slate-500 font-bold italic pt-2">プールにタイムはありません</div>';
+            }
+            poolList.innerHTML = poolArr.slice(1, 3).map((lapTime, k) => `<button data-pool-assign="${lapTime}" class="w-full flex items-center justify-between gap-2 bg-white border border-slate-300 rounded-lg px-2 py-2 text-left font-mono whitespace-nowrap shadow-sm"><span class="text-slate-500 font-black text-[11px]">#${k + 2}</span><span class="text-amber-700 font-black text-base">${formatTime(lapTime)}</span><span class="text-blue-600 font-black text-base leading-none">›</span></button>`).join('');
+            { const more = document.getElementById("pool-more"); if (more) more.textContent = poolArr.length > 3 ? "ほか " + (poolArr.length - 3) + " 件（割り当てると表示されます）" : ""; }
+            { const pb = document.getElementById("btn-pool-lap"); if (pb) pb.textContent = "POOL" + (poolArr.length > 0 ? " (" + poolArr.length + ")" : ""); }
             } else {
                 poolSection.classList.add("hidden");
             }
@@ -1233,7 +1358,7 @@
                     return `<div class="flex justify-between items-baseline font-mono font-black border-b border-slate-700 py-1.5 whitespace-nowrap gap-1.5"><span><span class="text-slate-300" style="font-size:9px">#${idx+1}</span> <span class="text-yellow-300" style="font-size:14px">${formatTime(lapT)}</span> <span class="text-slate-200" style="font-size:10px">(${calculatePace(lapT, d)})</span></span><span><span class="text-slate-300" style="font-size:9px">split </span><span class="text-white" style="font-size:14px">${formatTime(accum)}</span></span></div>`;
                 }).join('') || '<p class="text-[11px] text-slate-400 font-bold italic">Lap記録なし</p>';
 
-                lapHtmlCache[runner.id] = previewLapsHtml;
+                lapHtmlCache[runner.id] = buildLapChart(laps, runnerDistances) + previewLapsHtml;
                 let actionBtnHtml = '';
                 if (runner.status === "running") {
                     actionBtnHtml = `<button data-action="stop-single" data-id="${runner.id}" class="bg-rose-600 hover:bg-rose-500 text-white font-black px-2.5 py-1 rounded-lg text-xs transition whitespace-nowrap shadow-sm">STOP</button>`;
@@ -1528,8 +1653,10 @@
 
             document.querySelectorAll("[data-pool-assign]").forEach(btn => {
                 btn.onclick = (e) => {
-                    selectedPoolIndex = parseInt(e.target.closest("[data-pool-assign]").getAttribute("data-pool-assign"));
-                    const lapTime = appState.poolLaps[selectedPoolIndex];
+                    const lapTime = Number(e.target.closest("[data-pool-assign]").getAttribute("data-pool-assign"));
+                    assignTargetTime = lapTime;
+                    selectedPoolIndex = (appState.poolLaps || []).indexOf(lapTime);
+                    if (selectedPoolIndex < 0) { showToast("このタイムは、すでに割り当て・削除されています。", { kind: "warn" }); render(true); return; }
 
                     document.getElementById("assign-target-time").innerText = formatTime(lapTime);
                     const btnContainer = document.getElementById("assign-runner-buttons");
@@ -1546,7 +1673,10 @@
                             const rId = ev.target.closest("[data-assign-to]").getAttribute("data-assign-to");
                             const runner = appState.runners.find(r => r.id === rId);
                             if (runner && selectedPoolIndex !== null) {
-                                const assignedPoolTime = appState.poolLaps.splice(selectedPoolIndex, 1)[0];
+                                selectedPoolIndex = appState.poolLaps.indexOf(lapTime);
+                            if (selectedPoolIndex < 0) { document.getElementById("assign-modal").classList.add("hidden"); showToast("このタイムは、すでに割り当て・削除されています。", { kind: "warn" }); render(true); return; }
+                            const assignedPoolTime = appState.poolLaps.splice(selectedPoolIndex, 1)[0];
+                            triggerVibration(VIB_SHORT);
                                 if (!runner.laps) runner.laps = [];
                                 
                                 const sumConfirmed = runner.laps.reduce((a, c) => a + c, 0);
@@ -1570,8 +1700,11 @@
 
             document.querySelectorAll("[data-pool-del]").forEach(btn => {
                 btn.onclick = async (e) => {
-                    const pIndex = parseInt(e.target.closest("[data-pool-del]").getAttribute("data-pool-del"));
-                    appState.poolLaps.splice(pIndex, 1);
+                    const t = Number(e.target.closest("[data-pool-del]").getAttribute("data-pool-del"));
+                    if (!(await askConfirm(formatTime(t) + " のタイムを削除しますか？"))) return;
+                    const idx = (appState.poolLaps || []).indexOf(t);
+                    if (idx < 0) return;
+                    appState.poolLaps.splice(idx, 1);
                     render();
                     saveParts({ poolLaps: appState.poolLaps });
                 };
@@ -1582,9 +1715,10 @@
                     const rId = e.target.closest("[data-action='start-single']").getAttribute("data-id");
                     const runner = appState.runners.find(r => r.id === rId);
                     if (runner) {
-                        triggerVibration(VIB_SHORT);
+                        if (!syncReady) { showToast("先に「SET」を押して、サーバー時刻に合わせてください。", { kind: "warn" }); triggerVibration(VIB_SHORT); return; }
+                    triggerVibration(VIB_SHORT);
                     runner.status = "running";
-                        runner.serverStartTime = Date.now();
+                    runner.serverStartTime = sNow();
                         if (appState.status !== "running") runner.soloStart = true;
                         render();
                         saveRunnerAt(runner);
